@@ -1,0 +1,28 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# NetPulse runtime & local private data (NEVER commit)
+data/
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+*.log
+.env
+.env.*
+.netpulse-bridge/
+
+# OS & Editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

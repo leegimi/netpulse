@@ -1,0 +1,1138 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NetPulse · 节点质量与 AI 透明监测台</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <!-- Sticky Header + Workspace Navigation -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-logo" title="SSE 实时连接状态">
+          <span class="pulse-dot" id="sseDot"></span>
+        </div>
+        <div>
+          <div class="brand-title">
+            NetPulse <span class="node-pill" id="nodeNameBadge">我的主力节点</span>
+          </div>
+          <div class="brand-sub" id="proxyStatusLine">正在连接本地监控服务...</div>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <button class="btn btn-primary" id="btnFullAudit" title="并发运行延迟、IP纯净度、DNS泄露、AI与解锁体检">
+          <span class="btn-icon">⚡</span> 一键全面体检
+        </button>
+        <button class="btn btn-secondary" id="btnRunLatency">延迟采样</button>
+        <a class="btn btn-ghost" href="/api/export/report" download="netpulse-report.md">导出报告</a>
+        <button class="btn btn-ghost" id="btnToggleTheme" type="button" title="切换浅色 / 暗色主题">🌙 暗色</button>
+        <button class="btn btn-ghost" id="btnToggleLang" type="button" title="Switch Language (中文 / English)">🌐 EN</button>
+        <button class="btn btn-ghost" id="btnOpenSettings">⚙ 设置</button>
+      </div>
+    </div>
+
+    <!-- Primary Workspace Tabs -->
+    <nav class="nav-bar" aria-label="主导航">
+      <div class="nav-inner" id="mainTabBar">
+        <button class="nav-tab active" data-tab="overview" type="button">
+          <span>总览驾驶舱</span>
+          <span class="tab-dot" id="dotOverview"></span>
+        </button>
+        <button class="nav-tab" data-tab="ai" type="button">
+          <span>AI 监测台</span>
+          <span class="tab-dot" id="dotAi"></span>
+        </button>
+        <button class="nav-tab" data-tab="network" type="button">
+          <span>网络与测速</span>
+          <span class="tab-dot" id="dotNetwork"></span>
+        </button>
+        <button class="nav-tab" data-tab="ip" type="button">
+          <span>IP 纯净度</span>
+          <span class="tab-dot" id="dotIp"></span>
+        </button>
+        <button class="nav-tab" data-tab="privacy" type="button">
+          <span>隐私与解锁</span>
+          <span class="tab-dot" id="dotPrivacy"></span>
+        </button>
+      </div>
+    </nav>
+  </header>
+
+  <main class="container">
+    <!-- Toast Banner -->
+    <div id="toastContainer" class="toast-container"></div>
+
+    <!-- =========================================================
+         TAB 1: OVERVIEW COCKPIT (Fits in ~1 screen, zero bloat)
+         ========================================================= -->
+    <div class="tab-pane active" id="pane-overview" data-pane="overview">
+      <section class="dual-hero card panel" aria-labelledby="dualMonitorTitle">
+        <div class="dual-hero-head">
+          <h2 id="dualMonitorTitle">双端智商 &amp; 活额度驾驶舱（Antigravity × Codex）</h2>
+          <div class="dual-actions">
+            <span class="badge info" id="dualBridgeRevBadge" role="status">正在读取本机账本</span>
+            <button class="btn btn-sm btn-secondary" id="btnDualResetSignals" type="button">📡 查重置风向</button>
+            <button class="btn btn-sm btn-primary" id="btnDualBothCanary" type="button">🧪 双端同题盲考</button>
+            <button class="btn btn-sm btn-secondary" id="btnDualSyncNow" type="button">🔄 立即同步</button>
+          </div>
+        </div>
+
+        <div class="dual-hero-grid">
+          <article class="dual-provider dual-provider-agy">
+            <div class="dual-provider-head">
+              <h3>Antigravity / 反重力</h3>
+            </div>
+            <div class="dual-verdict info" id="dualAgyVerdict" aria-live="polite" aria-atomic="true">
+              <span class="badge info" id="dualAgyCogBadge">🔵 基线积累中</span>
+              <p class="dual-verdict-headline">正在读取日常表现与额度。</p>
+              <p class="dual-verdict-action"></p>
+            </div>
+            <div class="dual-model mono" id="dualAgyModelLine">等待读取本机模型</div>
+            <div class="dual-canary-box" id="dualAgyCanaryBox"></div>
+            <ul class="dual-behavior-grid" id="dualAgyBehavior" aria-label="反重力日常表现"></ul>
+            <div class="dual-quota-list" id="dualAgyQuotaBox">等待读取额度</div>
+            <div class="dual-reset-box" id="dualAgyResetBox"></div>
+            <details class="clean-details dual-expert-details">
+              <summary>展开专业统计证据</summary>
+              <div class="dual-expert" id="dualAgyExpert"></div>
+              <p class="dual-meta" id="dualAgyCogMeta"></p>
+              <div class="dual-calib-row">
+                <span class="dual-meta">档位标尺（可选）</span>
+                <button class="btn btn-sm btn-ghost" id="btnDualAgyCalibXHigh" type="button">校准 XHigh</button>
+                <button class="btn btn-sm btn-ghost" id="btnDualAgyCalibMed" type="button">校准 Medium</button>
+                <button class="btn btn-sm btn-ghost" id="btnDualAgyCalibLow" type="button">校准 Low</button>
+              </div>
+            </details>
+            <div class="dual-actions">
+              <button class="btn btn-sm btn-secondary" id="btnDualAgyCanary" type="button">🧪 考它 5 题</button>
+              <button class="btn btn-sm btn-primary" id="btnDualAgySyncQuota" type="button"
+                aria-controls="dualAgyQuotaForm" aria-expanded="false">📌 同步剩余 %</button>
+              <button class="btn btn-sm btn-ghost" id="btnDualAgyManual" type="button"
+                aria-controls="dualAgyQuotaForm" aria-expanded="false">手动录入</button>
+            </div>
+            <form class="dual-quota-form" id="dualAgyQuotaForm" hidden>
+              <p class="dual-meta" id="dualAgySyncHint" role="status">填入云端剩余百分比，或粘贴 /usage 读数。</p>
+              <div class="dual-fields">
+                <label>窗口
+                  <select class="input" id="dualAgyWindow">
+                    <option value="5h">5 小时</option>
+                    <option value="weekly">每周</option>
+                  </select>
+                </label>
+                <label>剩余 %
+                  <input class="input" id="dualAgyRemaining" type="number" inputmode="decimal" min="0" max="100" step="any">
+                </label>
+                <label>距重置分钟（选填）
+                  <input class="input" id="dualAgyResetMinutes" type="number" inputmode="decimal" min="0" max="300" step="any">
+                </label>
+              </div>
+              <details>
+                <summary>粘贴 /usage 读数</summary>
+                <label class="dual-paste-label" for="dualAgyUsageText">额度及重置文本</label>
+                <textarea class="input" id="dualAgyUsageText" rows="2" maxlength="65536"></textarea>
+              </details>
+              <button class="btn btn-sm btn-primary" type="submit">保存并同步</button>
+            </form>
+          </article>
+
+          <article class="dual-provider dual-provider-codex">
+            <div class="dual-provider-head">
+              <h3>OpenAI Codex</h3>
+            </div>
+            <div class="dual-verdict info" id="dualCodexVerdict" aria-live="polite" aria-atomic="true">
+              <span class="badge info" id="dualCodexCogBadge">🔵 基线积累中</span>
+              <p class="dual-verdict-headline">正在读取日常表现与额度。</p>
+              <p class="dual-verdict-action"></p>
+            </div>
+            <div class="dual-model mono" id="dualCodexModelLine">等待读取本机模型</div>
+            <div class="dual-canary-box" id="dualCodexCanaryBox"></div>
+            <ul class="dual-behavior-grid" id="dualCodexBehavior" aria-label="Codex 日常表现"></ul>
+            <div class="dual-quota-list" id="dualCodexQuotaBox">等待读取额度</div>
+            <div class="dual-reset-box" id="dualCodexResetBox"></div>
+            <details class="clean-details dual-expert-details">
+              <summary>展开专业统计证据</summary>
+              <div class="dual-expert" id="dualCodexExpert"></div>
+              <p class="dual-meta" id="dualCodexCogMeta"></p>
+              <div class="dual-calib-row">
+                <span class="dual-meta">档位标尺（可选）</span>
+                <button class="btn btn-sm btn-ghost" id="btnDualCodexCalibXHigh" type="button">校准 XHigh</button>
+                <button class="btn btn-sm btn-ghost" id="btnDualCodexCalibMed" type="button">校准 Medium</button>
+                <button class="btn btn-sm btn-ghost" id="btnDualCodexCalibLow" type="button">校准 Low</button>
+              </div>
+            </details>
+            <div class="dual-actions">
+              <button class="btn btn-sm btn-secondary" id="btnDualCodexCanary" type="button">🧪 考它 5 题</button>
+              <button class="btn btn-sm btn-primary" id="btnDualCodexSyncQuota" type="button">📌 同步云端额度</button>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <details class="clean-details diagnostics-drawer" id="overviewDiagnosticsDrawer">
+        <summary>
+          <span>🔧 按需网络与环境诊断工具箱</span>
+          <span class="diagnostics-pills">
+            <span class="tag">IP 四库</span><span class="tag">延迟测速</span><span class="tag">DNS 泄露</span>
+            <span class="tag">事件流</span>
+          </span>
+        </summary>
+      <!-- Core 4 KPI Cards -->
+      <section class="kpi-grid">
+        <article class="card kpi-card">
+          <div class="kpi-head">
+            <span class="kpi-label">代理出口 IP 与风控</span>
+            <span class="badge" id="kpiPurityBadge">待检测</span>
+          </div>
+          <div class="kpi-main-row">
+            <div>
+              <div class="kpi-value mono copyable" id="kpiExitIp" title="点击复制 IP">--.--.--.--</div>
+              <div class="kpi-sub" id="kpiIpGeo">等待获取 IP 归属与运营商...</div>
+            </div>
+            <div class="score-ring" id="kpiPurityRing">
+              <span class="score-num" id="kpiPurityScore">--</span>
+              <span class="score-cap">风控分</span>
+            </div>
+          </div>
+          <div class="kpi-tags" id="kpiIpTags">
+            <span class="tag">待体检</span>
+          </div>
+        </article>
+
+        <article class="card kpi-card">
+          <div class="kpi-head">
+            <span class="kpi-label">实时延迟与 24h 稳定度</span>
+            <span class="badge" id="kpiStatusBadge">初始化</span>
+          </div>
+          <div class="kpi-main-row">
+            <div>
+              <div class="kpi-value mono"><span id="kpiLatency">--</span> <small>ms</small></div>
+              <div class="kpi-sub" id="kpiLatencySub">抖动 -- ms · 丢包 --%</div>
+            </div>
+            <div class="score-ring" id="kpiStabilityRing">
+              <span class="score-num" id="kpiStabilityScore">--</span>
+              <span class="score-cap">稳定度</span>
+            </div>
+          </div>
+          <div class="kpi-tags" id="kpiStabilityTags">
+            <span class="tag">24h 可用率: --</span>
+            <span class="tag">POP: --</span>
+          </div>
+        </article>
+
+        <article class="card kpi-card">
+          <div class="kpi-head">
+            <span class="kpi-label">隐私防泄露（DNS + WebRTC）</span>
+            <span class="badge" id="kpiLeakBadge">待检测</span>
+          </div>
+          <div class="kpi-value" id="kpiLeakTitle" style="font-size: 1.25rem; margin-top: 6px;">尚未检测</div>
+          <div class="kpi-sub" id="kpiLeakSub">对比代理 DNS、本机 DNS 与浏览器 STUN</div>
+          <div class="kpi-tags" id="kpiLeakTags">
+            <span class="tag">代理 DNS: --</span>
+            <span class="tag">WebRTC: 待检测</span>
+          </div>
+        </article>
+
+        <article class="card kpi-card">
+          <div class="kpi-head">
+            <span class="kpi-label">最新带宽与拥塞评级</span>
+            <span class="badge" id="kpiBloatBadge">Bufferbloat --</span>
+          </div>
+          <div class="speed-mini-pair">
+            <div>
+              <div class="mini-label">下行 ↓</div>
+              <div class="kpi-value mono cyan"><span id="kpiDownMbps">--</span> <small>Mbps</small></div>
+            </div>
+            <div>
+              <div class="mini-label">上行 ↑</div>
+              <div class="kpi-value mono violet"><span id="kpiUpMbps">--</span> <small>Mbps</small></div>
+            </div>
+          </div>
+          <div class="kpi-tags" id="kpiSpeedTags">
+            <span class="tag" id="kpiTrafficTag">累计测速流量: 0 MB</span>
+            <span class="tag" id="kpiSpeedWhen">前往「网络与测速」测速</span>
+          </div>
+        </article>
+      </section>
+
+      <!-- Overview Executive AI Health Strip (Clickable Jump Cards) -->
+      <section class="card panel">
+        <div class="panel-head">
+          <div>
+            <h2>AI 透明监测速览</h2>
+            <p class="panel-desc">一屏掌握三大平台状态与双端降智/额度水位；点击任意卡片直达深度监测面板。</p>
+          </div>
+          <button class="btn btn-sm btn-secondary" type="button" data-jump-tab="ai">进入 AI 监测台 →</button>
+        </div>
+
+        <div class="overview-ai-grid">
+          <button class="overview-ai-card" type="button" data-jump-tab="ai" data-jump-sub="gpt">
+            <div class="ov-card-head">
+              <span class="ov-card-title">ChatGPT / Codex</span>
+              <span class="badge" id="ovGptBadge">待监测</span>
+            </div>
+            <div class="ov-card-main mono" id="ovGptMain">--</div>
+            <div class="ov-card-sub" id="ovGptSub">Sentinel PoW · 真实模型 · 5h/周额度</div>
+          </button>
+
+          <button class="overview-ai-card" type="button" data-jump-tab="ai" data-jump-sub="agy">
+            <div class="ov-card-head">
+              <span class="ov-card-title">Antigravity / 反重力</span>
+              <span class="badge" id="ovAgyBadge">待监测</span>
+            </div>
+            <div class="ov-card-main mono" id="ovAgyMain">--</div>
+            <div class="ov-card-sub" id="ovAgySub">Google 归属 · 真实档位 · 缓存失血</div>
+          </button>
+
+        </div>
+      </section>
+
+      <!-- Overview Quick Diagnostics Row: Quick Actions + Recent Events -->
+      <section class="two-col">
+        <article class="card panel">
+          <div class="panel-head">
+            <div>
+              <h2>快捷入口与当前巡检摘要</h2>
+              <p class="panel-desc">按场景分流查看详情，告别单页无尽滚动。</p>
+            </div>
+          </div>
+          <div class="quick-nav-grid">
+            <button class="quick-nav-tile" type="button" data-jump-tab="network">
+              <div class="qn-title">📈 延迟走势与测速</div>
+              <div class="qn-desc" id="qnNetworkDesc">查看 24h/7d 延迟曲线、多目标矩阵与 Bufferbloat</div>
+            </button>
+            <button class="quick-nav-tile" type="button" data-jump-tab="ip">
+              <div class="qn-title">🛡️ IP 四库纯净度</div>
+              <div class="qn-desc" id="qnIpDesc">Scamalytics / AbuseIPDB / IPQS / IPinfo 与 DNSBL</div>
+            </button>
+            <button class="quick-nav-tile" type="button" data-jump-tab="privacy">
+              <div class="qn-title">🔒 DNS / WebRTC &amp; 解锁</div>
+              <div class="qn-desc" id="qnPrivacyDesc">双通道 DNS 泄露、STUN 实测与流媒体解锁矩阵</div>
+            </button>
+            <button class="quick-nav-tile" type="button" data-jump-tab="ai" data-jump-sub="readiness">
+              <div class="qn-title">🧠 AI 专项友好度</div>
+              <div class="qn-desc" id="qnAiDesc">ChatGPT / Claude / Google 官方归属与双栈审计</div>
+            </button>
+          </div>
+        </article>
+
+        <article class="card panel">
+          <div class="panel-head">
+            <div>
+              <h2>最近异常与节点事件</h2>
+              <p class="panel-desc">出口漂移、断连恢复、DNS 泄露与风控变化告警。</p>
+            </div>
+            <span class="badge" id="eventsCountBadge">0 条</span>
+          </div>
+          <div class="events-list" id="eventsList">
+            <div class="empty-cell">运行平稳，暂无异常事件记录</div>
+          </div>
+        </article>
+      </section>
+      </details>
+    </div>
+
+    <!-- =========================================================
+         TAB 2: AI MONITORING HUB (4 Focused Sub-Tabs)
+         ========================================================= -->
+    <div class="tab-pane" id="pane-ai" data-pane="ai">
+      <div class="subtab-bar" id="aiSubTabBar">
+        <button class="subtab-btn active" data-subtab="readiness" type="button">AI 友好度总览</button>
+        <button class="subtab-btn" data-subtab="gpt" type="button">GPT / Codex 降智与额度</button>
+        <button class="subtab-btn" data-subtab="agy" type="button">Antigravity 反重力</button>
+      </div>
+
+      <!-- AI Sub-Tab 1: Readiness Overview -->
+      <div class="subtab-pane active" data-subpane="readiness">
+        <section class="card panel ai-hero-panel">
+          <div class="panel-head">
+            <div>
+              <h2>AI 专项友好度体检</h2>
+              <p class="panel-desc">实测 OpenAI PoW 难度、三大平台出口一致性、Google 官方条款地理库与双栈同源性。</p>
+            </div>
+            <div class="panel-controls">
+              <span class="badge" id="aiOverallBadge">待检测</span>
+              <button class="btn btn-sm btn-primary" id="btnRunAi">🧠 运行 AI 专项体检</button>
+            </div>
+          </div>
+
+          <div class="us-auth-strip" id="aiUsAuthStrip">
+            <span class="tag">点击「运行 AI 专项体检」检测三大 AI 平台对当前 IP 的真实信任度</span>
+          </div>
+
+          <div class="ai-three-col" id="aiCardsGrid">
+            <div class="empty-cell" style="grid-column: 1 / -1;">尚未运行 AI 专项体检</div>
+          </div>
+
+          <details class="clean-details" style="margin-top: 14px;">
+            <summary>查看安全建议与环境提示</summary>
+            <ul class="advice-list" id="aiTipsList" style="margin-top: 10px;"></ul>
+          </details>
+        </section>
+      </div>
+
+      <!-- AI Sub-Tab 2: GPT / Codex -->
+      <div class="subtab-pane" data-subpane="gpt">
+        <section class="card panel gpt-degrade-panel" id="gptDegradePanel">
+          <div class="panel-head">
+            <div>
+              <h2>GPT / Codex 降智与真实模型监测台</h2>
+              <p class="panel-desc">OpenAI Sentinel PoW、本机 Codex 主对话 vs 子代理模型拆解、CoT 推理深度与 5h/周额度（只读元数据）。</p>
+            </div>
+            <div class="panel-controls">
+              <span class="badge" id="gptDegradeOverallBadge">待监测</span>
+              <button class="btn btn-sm btn-primary" id="btnRunGptDegrade">🔬 立即监测 GPT</button>
+            </div>
+          </div>
+
+          <div class="verdict-banner" id="gptVerdictBanner">
+            <div class="verdict-title" id="gptVerdictTitle">尚未运行 GPT / Codex 降智监测</div>
+            <div class="verdict-desc" id="gptVerdictDesc">每 10 分钟后台自动巡检 PoW 难度与本地模型调用记录。</div>
+          </div>
+
+          <div class="gpt-axes-grid" id="gptAxesGrid">
+            <div class="empty-cell" style="grid-column: 1 / -1;">等待采集四维诊断指标...</div>
+          </div>
+
+          <div class="two-col" style="margin-top: 16px;">
+            <div class="subpanel">
+              <div class="subhead-row">
+                <span class="subhead" style="margin-bottom:0;">5 小时 / 每周限额实时水位</span>
+                <span class="badge info" id="gptPlanBadge">--</span>
+              </div>
+              <div id="gptQuotaBox">
+                <div class="empty-cell">等待读取本机 Codex 额度快照...</div>
+              </div>
+
+              <div class="subhead" style="margin-top: 16px;">主对话 CoT 思考深度趋势</div>
+              <div class="gpt-reasoning-list" id="gptReasoningTrendBox">
+                <div class="empty-cell">暂无主对话推理深度样本</div>
+              </div>
+            </div>
+
+            <div class="subpanel">
+              <div class="subhead-row">
+                <span class="subhead" style="margin-bottom:0;">近 7 天真实模型拆解</span>
+                <span class="badge" id="gptCfgModelBadge">默认: --</span>
+              </div>
+              <div class="table-wrap">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th>日期</th>
+                      <th>模型</th>
+                      <th>角色</th>
+                      <th>会话 / 调用</th>
+                      <th>Token / 思考</th>
+                    </tr>
+                  </thead>
+                  <tbody id="gptDailyModelsBody">
+                    <tr><td colspan="5" class="empty-cell">等待读取本机 Codex 真实调用记录...</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <details class="clean-details" style="margin-top: 14px;">
+            <summary>展开深度明细：异常模型归因 · 旧线程/429 告警 · Sentinel PoW 历史</summary>
+            <div class="two-col" style="margin-top: 12px;">
+              <div>
+                <div class="subhead">异常模型归因</div>
+                <div class="gpt-attr-list" id="gptAttributionList">
+                  <div class="empty-cell">运行监测后自动拆解</div>
+                </div>
+                <div class="subhead" style="margin-top: 14px;">旧线程续聊 &amp; 429 / 回退告警</div>
+                <div class="gpt-alerts-box" id="gptAlertsBox">
+                  <div class="empty-cell">暂无异常回退记录</div>
+                </div>
+              </div>
+              <div>
+                <div class="subhead">OpenAI Sentinel PoW 历史追踪</div>
+                <div class="table-wrap">
+                  <table class="data-table">
+                    <thead>
+                      <tr>
+                        <th>时间</th>
+                        <th>出口 IP</th>
+                        <th>PoW Hex</th>
+                        <th>估算哈希</th>
+                        <th>判定</th>
+                      </tr>
+                    </thead>
+                    <tbody id="gptPowHistoryBody">
+                      <tr><td colspan="5" class="empty-cell">暂无 PoW 历史记录</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          </details>
+        </section>
+      </div>
+
+      <!-- AI Sub-Tab 3: Antigravity -->
+      <div class="subtab-pane" data-subpane="agy">
+        <section class="card panel agy-degrade-panel">
+          <div class="panel-head">
+            <div>
+              <h2>Antigravity / 反重力 降智与额度消耗监测台</h2>
+              <p class="panel-desc">核验每轮真实执行模型与思考档位、5h/24h/7d Token 账本与缓存命中率、大上下文「缓存失血」告警（零内容存储）。</p>
+            </div>
+            <div class="panel-controls">
+              <span class="badge" id="agyDegradeOverallBadge">待检测</span>
+              <button class="btn btn-sm btn-primary" id="btnRunAgyDegrade">🛡️ 立即监测 Antigravity</button>
+            </div>
+          </div>
+
+          <div class="verdict-banner" id="agyVerdictBanner">
+            <div class="verdict-title" id="agyVerdictTitle">正在加载 Antigravity 真实模型与消耗账本...</div>
+            <div class="verdict-desc" id="agyVerdictDesc">区分子代理与主对话，实时捕捉思考档位下降与重启缓存失血重算。</div>
+          </div>
+
+          <div class="gpt-axes-grid" id="agyAxesGrid">
+            <div class="empty-cell" style="grid-column: 1 / -1;">等待采集 Antigravity 四维诊断指标...</div>
+          </div>
+
+          <div class="two-col" style="margin-top: 16px;">
+            <div class="subpanel">
+              <div class="subhead-row">
+                <span class="subhead" style="margin-bottom:0;">5h / 24h / 7d / 累计 API 等值刀乐与 Token 账本</span>
+                <span class="badge info" id="agyCacheBadge">--</span>
+              </div>
+              <div id="agyWindowsBox">
+                <div class="empty-cell">等待读取本机 Antigravity Token 与刀乐账本...</div>
+              </div>
+
+              <!-- Lucky Account & Anti-Shrinkage Smart Calibrator -->
+              <div class="agy-calib-box" style="margin-top: 14px;">
+                <div class="subhead-row">
+                  <span class="subhead" style="margin-bottom:0;">🍀 满额刀乐校准 &amp; 防谷歌暗砍监测（支持双点差分）</span>
+                  <span class="badge" id="agyLuckyBadge">待校准</span>
+                </div>
+                <p class="field-hint" style="margin-bottom: 8px;">用法更准：同周期记两次剩余 %（如开工先记 <span class="mono">100</span>，用一阵再记 <span class="mono">45</span>，无需填分钟）系统自动按两次精确时间戳做<strong>双点差分</strong>并拆出 XHigh/Medium 真实构成；也可单次填「剩余 % + 距回血分钟」。</p>
+                <div class="agy-calib-form">
+                  <select class="input input-xs" id="agyCalibWindow">
+                    <option value="5h">5小时窗口</option>
+                    <option value="weekly">每周窗口</option>
+                  </select>
+                  <input type="number" class="input input-xs mono" id="agyCalibRemPct" min="0" max="100" step="0.5" placeholder="当前剩余 % (0~100)" />
+                  <input type="number" class="input input-xs mono" id="agyCalibMinsLeft" min="0" max="10080" step="1" placeholder="距回血分钟 (双点可留空)" />
+                  <button class="btn btn-sm btn-secondary" id="btnAgyPreview" type="button" title="只试算展示小票，绝不写入数据库">🔍 仅试算</button>
+                  <button class="btn btn-sm btn-primary" id="btnAgyCalibrate" type="button" title="存入当前云端额度读数">📌 存快照</button>
+                </div>
+                <div id="agyPreviewBox" class="hidden" style="margin-top: 8px;"></div>
+                <div id="agyCalibSummary" class="agy-calib-summary">
+                  <div class="empty-cell" style="padding:10px !important;">记录快照后自动按 Δ% 加权推算满额、对比 XHigh vs Medium 费率并监测谷歌是否暗砍额度</div>
+                </div>
+                <div id="agyTierCompareBox" style="margin-top: 8px;"></div>
+                <div id="agyIntervalsBox" style="margin-top: 10px;"></div>
+              </div>
+            </div>
+
+            <div class="subpanel">
+              <div class="subhead-row">
+                <span class="subhead" style="margin-bottom:0;">近期 5h 滚动周期自动切片（扒清每段 Medium vs XHigh 真实构成）</span>
+                <span class="badge" id="agyLatestModelBadge">当前: --</span>
+              </div>
+              <div class="agy-blocks-list" id="agyBlocks5hBox">
+                <div class="empty-cell">等待自动切分本机 5h 周期消耗小票...</div>
+              </div>
+
+              <div class="subhead" style="margin-top: 14px;">大上下文「缓存失血」与超长会话提醒</div>
+              <div class="gpt-alerts-box" id="agyColdRebillsBox">
+                <div class="empty-cell">暂无缓存失血或超长上下文告警</div>
+              </div>
+            </div>
+          </div>
+
+          <details class="clean-details" style="margin-top: 14px;">
+            <summary>展开深度明细：每日/每周模型与刀乐账单 · 原始快照管理 · 官方单价表 · 档位/巡检历史</summary>
+            <div class="two-col" style="margin-top: 12px;">
+              <div>
+                <div class="subhead">近 7 天分日模型与刀乐拆解（主对话 vs 子代理）</div>
+                <div class="table-wrap">
+                  <table class="data-table">
+                    <thead>
+                      <tr>
+                        <th>日期</th>
+                        <th>真实模型（含档位）</th>
+                        <th>角色</th>
+                        <th>轮次 / 思考</th>
+                        <th>API 等值 / Token</th>
+                      </tr>
+                    </thead>
+                    <tbody id="agyDailyModelsBody">
+                      <tr><td colspan="5" class="empty-cell">等待读取本机 Antigravity 真实模型记录...</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+
+                <div class="subhead" style="margin-top: 14px;">每日 Token 与 API 等值刀乐明细</div>
+                <div class="table-wrap">
+                  <table class="data-table">
+                    <thead>
+                      <tr>
+                        <th>日期</th>
+                        <th>轮次</th>
+                        <th>总 Token</th>
+                        <th>官方等值</th>
+                        <th>缓存省下</th>
+                      </tr>
+                    </thead>
+                    <tbody id="agyDailyUsdBody">
+                      <tr><td colspan="5" class="empty-cell">暂无每日账单</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+
+                <div class="subhead" style="margin-top: 14px;">透明归因与防失血说明</div>
+                <div class="gpt-attr-list" id="agyAttributionList">
+                  <div class="empty-cell">暂无归因说明</div>
+                </div>
+
+                <div class="subhead" style="margin-top: 14px;">同对话档位下降 &amp; 429 / 报错</div>
+                <div class="gpt-alerts-box" id="agyTierDropsBox">
+                  <div class="empty-cell">暂无思考档位下降或限流报错</div>
+                </div>
+              </div>
+              <div>
+                <div class="subhead">每周汇总（跨周模型构成与刀乐趋势）</div>
+                <div class="table-wrap">
+                  <table class="data-table">
+                    <thead>
+                      <tr>
+                        <th>自然周</th>
+                        <th>轮次 / Token</th>
+                        <th>官方 API 等值</th>
+                        <th>主力思考档位</th>
+                      </tr>
+                    </thead>
+                    <tbody id="agyWeeklyBlocksBody">
+                      <tr><td colspan="4" class="empty-cell">暂无周度统计</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+
+                <div class="subhead-row" style="margin-top: 14px;">
+                  <span class="subhead" style="margin-bottom:0;">已记录的云端 % 原始快照（可删错录）</span>
+                  <button class="btn btn-xs btn-ghost" id="btnAgyClearSnaps" type="button">清空全部</button>
+                </div>
+                <div class="table-wrap">
+                  <table class="data-table">
+                    <thead>
+                      <tr>
+                        <th>时间</th>
+                        <th>窗口 / 剩余</th>
+                        <th>档位构成</th>
+                        <th>单点推算</th>
+                        <th>操作</th>
+                      </tr>
+                    </thead>
+                    <tbody id="agyCalibHistoryBody">
+                      <tr><td colspan="5" class="empty-cell">暂无校准快照</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+
+                <div class="subhead" style="margin-top: 14px;">2026 官方 API 计费标准（透明可验）</div>
+                <div class="table-wrap">
+                  <table class="data-table">
+                    <thead>
+                      <tr>
+                        <th>模型</th>
+                        <th>输入 / 1M</th>
+                        <th>缓存读 / 1M</th>
+                        <th>输出 / 1M</th>
+                      </tr>
+                    </thead>
+                    <tbody id="agyPricingBody">
+                      <tr><td colspan="4" class="empty-cell">加载中...</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+
+                <div class="subhead" style="margin-top: 14px;">Antigravity 历史巡检记录</div>
+                <div class="table-wrap">
+                  <table class="data-table">
+                    <thead>
+                      <tr>
+                        <th>时间</th>
+                        <th>归属地</th>
+                        <th>主模型</th>
+                        <th>5h 命中率</th>
+                        <th>失血</th>
+                      </tr>
+                    </thead>
+                    <tbody id="agyHistoryBody">
+                      <tr><td colspan="5" class="empty-cell">暂无历史记录</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          </details>
+        </section>
+      </div>
+
+    </div>
+
+    <!-- =========================================================
+         TAB 3: NETWORK & SPEEDTEST
+         ========================================================= -->
+    <div class="tab-pane" id="pane-network" data-pane="network">
+      <section class="card panel">
+        <div class="panel-head">
+          <div>
+            <h2>节点延迟与稳定性走势</h2>
+            <p class="panel-desc" id="latencyDiagnosis">持续监测多目标延迟、抖动与丢包，并与本地直连基准同屏对比。</p>
+          </div>
+          <div class="panel-controls">
+            <div class="seg-group" id="timeRangeGroup">
+              <button class="seg-btn" data-hours="1">1小时</button>
+              <button class="seg-btn" data-hours="6">6小时</button>
+              <button class="seg-btn active" data-hours="24">24小时</button>
+              <button class="seg-btn" data-hours="168">7天</button>
+            </div>
+            <button class="btn btn-sm btn-secondary" id="btnLatencyAgain">立即采样</button>
+          </div>
+        </div>
+
+        <div class="stats-strip" id="historyStatsStrip">
+          <div class="stat-box"><span class="stat-k">窗口采样</span><span class="stat-v mono" id="stSamples">--</span></div>
+          <div class="stat-box"><span class="stat-k">可用率</span><span class="stat-v mono" id="stUptime">--</span></div>
+          <div class="stat-box"><span class="stat-k">平均延迟</span><span class="stat-v mono" id="stAvgLat">--</span></div>
+          <div class="stat-box"><span class="stat-k">P95 延迟</span><span class="stat-v mono" id="stP95Lat">--</span></div>
+          <div class="stat-box"><span class="stat-k">平均抖动</span><span class="stat-v mono" id="stJitter">--</span></div>
+          <div class="stat-box"><span class="stat-k">平均丢包</span><span class="stat-v mono" id="stLoss">--</span></div>
+          <div class="stat-box"><span class="stat-k">IP 漂移</span><span class="stat-v mono" id="stIpChanges">--</span></div>
+        </div>
+
+        <div class="chart-wrap">
+          <canvas id="latencyChart"></canvas>
+          <div class="chart-tooltip hidden" id="chartTooltip"></div>
+          <div class="chart-legend">
+            <span><i class="dot cyan"></i>代理平均延迟 (ms)</span>
+            <span><i class="dot emerald"></i>本机直连基准 (ms)</span>
+            <span><i class="dot amber"></i>代理抖动 (ms)</span>
+            <span><i class="dot rose"></i>丢包 / 断连</span>
+          </div>
+        </div>
+
+        <div class="targets-grid" id="targetsGrid"></div>
+      </section>
+
+      <section class="card panel">
+        <div class="panel-head">
+          <div>
+            <h2>带宽测速与负载延迟（Bufferbloat）</h2>
+            <p class="panel-desc">基于 Cloudflare 多线程测速，同步测量满载拥塞膨胀；默认手动触发节省流量。</p>
+          </div>
+          <div class="panel-controls">
+            <div class="seg-group" id="speedPresetGroup">
+              <button class="seg-btn" data-preset="light">省流 ~8MB</button>
+              <button class="seg-btn active" data-preset="standard">标准 ~25MB</button>
+              <button class="seg-btn" data-preset="full">精准 ~60MB</button>
+            </div>
+            <button class="btn btn-sm btn-primary" id="btnStartSpeed">▶ 开始测速</button>
+          </div>
+        </div>
+
+        <div class="speed-progress-box hidden" id="speedProgressBox">
+          <div class="speed-progress-top">
+            <span id="speedProgressMsg">准备测速...</span>
+            <span class="mono" id="speedProgressLive">-- Mbps</span>
+          </div>
+          <div class="progress-track">
+            <div class="progress-bar" id="speedProgressBar" style="width: 0%"></div>
+          </div>
+        </div>
+
+        <div class="two-col speed-layout">
+          <div class="speed-metrics-panel">
+            <div class="speed-big-grid">
+              <div class="speed-big-card">
+                <span class="label">下载速度</span>
+                <div class="big-num mono cyan" id="spDown">--</div>
+                <span class="unit">Mbps</span>
+              </div>
+              <div class="speed-big-card">
+                <span class="label">上传速度</span>
+                <div class="big-num mono violet" id="spUp">--</div>
+                <span class="unit">Mbps</span>
+              </div>
+              <div class="speed-big-card">
+                <span class="label">空载延迟 / 抖动</span>
+                <div class="big-num mono" style="font-size: 1.35rem;" id="spUnloaded">--</div>
+                <span class="unit" id="spColo">Cloudflare POP: --</span>
+              </div>
+            </div>
+
+            <div class="bloat-box">
+              <div class="bloat-head">
+                <span>负载延迟膨胀（Bufferbloat）</span>
+                <span class="badge" id="spBloatGrade">评级 --</span>
+              </div>
+              <div class="bloat-bars">
+                <div class="bloat-row">
+                  <span class="bloat-name">空载基线</span>
+                  <div class="bloat-track"><div class="bloat-fill emerald" id="bloatBarIdle" style="width:0%"></div></div>
+                  <span class="mono bloat-val" id="bloatValIdle">-- ms</span>
+                </div>
+                <div class="bloat-row">
+                  <span class="bloat-name">下载满载</span>
+                  <div class="bloat-track"><div class="bloat-fill cyan" id="bloatBarDown" style="width:0%"></div></div>
+                  <span class="mono bloat-val" id="bloatValDown">-- ms</span>
+                </div>
+                <div class="bloat-row">
+                  <span class="bloat-name">上传满载</span>
+                  <div class="bloat-track"><div class="bloat-fill violet" id="bloatBarUp" style="width:0%"></div></div>
+                  <span class="mono bloat-val" id="bloatValUp">-- ms</span>
+                </div>
+              </div>
+              <p class="bloat-hint" id="spBloatHint">满载延迟越接近空载基线，说明节点带宽余量越充足。</p>
+            </div>
+          </div>
+
+          <div class="speed-history-panel">
+            <div class="subhead">历史测速记录</div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>时间</th>
+                    <th>档位</th>
+                    <th>下行</th>
+                    <th>上行</th>
+                    <th>拥塞</th>
+                    <th>流量</th>
+                  </tr>
+                </thead>
+                <tbody id="speedHistoryBody">
+                  <tr><td colspan="6" class="empty-cell">暂无测速记录</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- =========================================================
+         TAB 4: IP PURITY & 4-DB SCORECARD
+         ========================================================= -->
+    <div class="tab-pane" id="pane-ip" data-pane="ip">
+      <section class="card panel">
+        <div class="panel-head">
+          <div>
+            <h2>四大权威风控库横向对照</h2>
+            <p class="panel-desc">同屏对比 Scamalytics、AbuseIPDB、IPQS 与 IPinfo，支持输入任意 IP 即时穿透查询。</p>
+          </div>
+          <div class="panel-controls">
+            <div class="custom-ip-bar">
+              <input type="text" class="input input-sm mono" id="customTargetIp" placeholder="查任意 IP (留空查当前出口)" />
+              <button class="btn btn-sm btn-secondary" id="btnCheckCustomIp">四库查询</button>
+            </div>
+            <button class="btn btn-sm btn-ghost" id="btnOpenKeysQuick">🔑 配置 Key</button>
+          </div>
+        </div>
+        <div class="auth-grid" id="authSourcesGrid">
+          <div class="empty-cell">等待执行 IP 体检...</div>
+        </div>
+      </section>
+
+      <section class="two-col">
+        <article class="card panel">
+          <div class="panel-head">
+            <div>
+              <h2>IP 多源属性与原生校验</h2>
+              <p class="panel-desc">交叉比对家宽/机房与原生/广播属性，完整评分透明可审计。</p>
+            </div>
+            <button class="btn btn-sm btn-secondary" id="btnRunIp">重新检测 IP</button>
+          </div>
+
+          <div class="dual-ip-compare" id="dualIpCompare">
+            <div class="ip-box">
+              <span class="ip-box-label">代理出口 IPv4</span>
+              <div class="ip-box-val mono" id="ipProxyV4">--</div>
+              <div class="ip-box-sub" id="ipProxyMeta">--</div>
+            </div>
+            <div class="ip-box">
+              <span class="ip-box-label">本机直连 IPv4</span>
+              <div class="ip-box-val mono" id="ipDirectV4">--</div>
+              <div class="ip-box-sub" id="ipDirectMeta">--</div>
+            </div>
+            <div class="ip-box">
+              <span class="ip-box-label">代理 IPv6 出口</span>
+              <div class="ip-box-val mono" id="ipProxyV6" style="font-size: 0.9rem;">--</div>
+              <div class="ip-box-sub" id="ipPtrMeta">PTR: --</div>
+            </div>
+          </div>
+
+          <div class="kv-grid" id="ipKvGrid"></div>
+
+          <details class="clean-details" style="margin-top: 14px;">
+            <summary>展开风险标记、跨库地理一致性与评分明细</summary>
+            <div style="margin-top: 10px;">
+              <div class="flags-wrap" id="ipFlagsWrap"></div>
+              <div class="consensus-wrap" id="ipConsensusWrap" style="margin-top: 10px;"></div>
+              <div class="subhead" style="margin-top: 14px;">纯净度评分明细</div>
+              <div class="breakdown-list" id="ipBreakdownList"></div>
+            </div>
+          </details>
+        </article>
+
+        <article class="card panel">
+          <div class="panel-head">
+            <div>
+              <h2>DNSBL 黑名单 &amp; IP 漂移历史</h2>
+              <p class="panel-desc">DoH 实时查询主流黑名单，追踪出口 IP 是否稳定不漂移。</p>
+            </div>
+            <span class="badge" id="dnsblSummaryBadge">--</span>
+          </div>
+
+          <div class="dnsbl-grid" id="dnsblGrid"></div>
+
+          <div class="subhead" style="margin-top: 16px;">出口 IP 变更历史</div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>时间</th>
+                  <th>出口 IP</th>
+                  <th>地区 / 类型</th>
+                  <th>纯净分</th>
+                  <th>黑名单</th>
+                </tr>
+              </thead>
+              <tbody id="ipHistoryBody">
+                <tr><td colspan="5" class="empty-cell">暂无历史记录</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </article>
+      </section>
+    </div>
+
+    <!-- =========================================================
+         TAB 5: PRIVACY, LEAKS & UNLOCK
+         ========================================================= -->
+    <div class="tab-pane" id="pane-privacy" data-pane="privacy">
+      <section class="two-col">
+        <article class="card panel">
+          <div class="panel-head">
+            <div>
+              <h2>双通道 DNS 泄露检测</h2>
+              <p class="panel-desc">对比代理通道与本机系统直连 DNS 及 EDNS 网段。</p>
+            </div>
+            <button class="btn btn-sm btn-secondary" id="btnRunDns">检测 DNS</button>
+          </div>
+
+          <div class="verdict-banner" id="dnsVerdictBanner">
+            <div class="verdict-title" id="dnsVerdictTitle">尚未运行 DNS 泄露检测</div>
+            <div class="verdict-desc" id="dnsVerdictDesc">点击右上角按钮开始双通道实测。</div>
+          </div>
+
+          <div class="dns-columns">
+            <div>
+              <div class="subhead">代理通道 DNS（核心）</div>
+              <div class="resolver-list" id="proxyResolversList">
+                <div class="empty-cell">暂无数据</div>
+              </div>
+            </div>
+            <div>
+              <div class="subhead">本机系统直连 DNS（对照）</div>
+              <div class="resolver-list" id="systemResolversList">
+                <div class="empty-cell">暂无数据</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="meta-footnote" id="dnsOsMeta"></div>
+          <ul class="advice-list" id="dnsAdviceList"></ul>
+        </article>
+
+        <article class="card panel">
+          <div class="panel-head">
+            <div>
+              <h2>浏览器 WebRTC STUN 泄露检测</h2>
+              <p class="panel-desc">实时 ICE 探测 UDP 通道是否绕过代理暴露真实公网 IP。</p>
+            </div>
+            <button class="btn btn-sm btn-secondary" id="btnRunWebRTC">检测 WebRTC</button>
+          </div>
+
+          <div class="verdict-banner" id="webrtcVerdictBanner">
+            <div class="verdict-title" id="webrtcVerdictTitle">准备运行浏览器端 WebRTC 检测</div>
+            <div class="verdict-desc" id="webrtcVerdictDesc">自动与后端测得的本机直连 IP 及代理出口 IP 交叉比对。</div>
+          </div>
+
+          <div class="subhead" style="margin-top: 14px;">捕获到的 ICE 候选地址</div>
+          <div class="resolver-list" id="webrtcCandidatesList">
+            <div class="empty-cell">点击「检测 WebRTC」开始探测</div>
+          </div>
+          <ul class="advice-list" id="webrtcAdviceList"></ul>
+        </article>
+      </section>
+
+      <section class="card panel">
+        <div class="panel-head">
+          <div>
+            <h2>AI 与流媒体解锁 &amp; Google 送中检测</h2>
+            <p class="panel-desc">实测当前出口 IP 对主流 AI 平台、流媒体与 Google 地区的实际解锁状态。</p>
+          </div>
+          <button class="btn btn-sm btn-secondary" id="btnRunUnlock">检测解锁</button>
+        </div>
+        <div class="unlock-grid" id="unlockGrid">
+          <div class="empty-cell">暂无检测数据，点击「检测解锁」开始测试</div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- Settings Slide-Over Modal -->
+  <div class="modal-backdrop hidden" id="settingsModal">
+    <div class="modal-panel">
+      <div class="modal-head">
+        <h3>代理接入与监控策略配置</h3>
+        <button class="icon-close" id="btnCloseSettings">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-section">
+          <label class="form-label">节点备注名称</label>
+          <input type="text" class="input" id="cfgNodeName" placeholder="例如：美国住宅家宽 / 日本原生节点" />
+        </div>
+
+        <div class="form-section">
+          <div class="label-row">
+            <label class="form-label">代理接入模式</label>
+            <button class="btn btn-xs btn-secondary" id="btnDetectProxies" type="button">🔍 一键扫描本机代理端口</button>
+          </div>
+          <select class="input" id="cfgProxyMode">
+            <option value="custom">自定义代理端口（HTTP / SOCKS5，推荐对比直连）</option>
+            <option value="system">跟随 Windows 系统代理</option>
+            <option value="direct">直连 / TUN 虚拟网卡全局模式</option>
+          </select>
+          <div class="detected-proxies hidden" id="detectedProxiesBox"></div>
+        </div>
+
+        <div class="form-section" id="cfgProxyUrlGroup">
+          <label class="form-label">代理服务器地址（支持 http:// 或 socks5://）</label>
+          <input type="text" class="input mono" id="cfgProxyUrl" placeholder="http://127.0.0.1:7897 或 socks5://127.0.0.1:10808" />
+          <p class="field-hint">使用自定义端口模式时，可同时通过「直连」与「代理」双通道对比 DNS/WebRTC 泄露。</p>
+        </div>
+
+        <hr class="divider" />
+
+        <div class="form-section">
+          <label class="checkbox-row">
+            <input type="checkbox" id="cfgAutoMonitor" />
+            <span>允许后台巡检</span>
+          </label>
+          <label class="checkbox-row">
+            <input type="checkbox" id="cfgBgNetworkProbes" />
+            <span>开启后台联网探针定时轮询（延迟/IP/DNS/PoW，默认关闭，本地双端遥测始终每 10s 自动运行）</span>
+          </label>
+        </div>
+
+        <div class="form-row-3">
+          <div>
+            <label class="form-label">延迟采样周期 (秒)</label>
+            <input type="number" class="input mono" id="cfgLatencyInterval" min="15" max="3600" />
+          </div>
+          <div>
+            <label class="form-label">IP 漂移巡检 (秒)</label>
+            <input type="number" class="input mono" id="cfgIpInterval" min="60" max="86400" />
+          </div>
+          <div>
+            <label class="form-label">DNS 泄露巡检 (秒)</label>
+            <input type="number" class="input mono" id="cfgDnsInterval" min="120" max="86400" />
+          </div>
+        </div>
+
+        <div class="form-section" style="margin-top: 14px;">
+          <label class="checkbox-row">
+            <input type="checkbox" id="cfgAutoSpeedtest" />
+            <span>开启定时自动带宽测速（默认关闭以节省节点流量）</span>
+          </label>
+          <div class="form-row-2" style="margin-top: 10px;">
+            <div>
+              <label class="form-label">定时测速间隔 (分钟)</label>
+              <input type="number" class="input mono" id="cfgSpeedIntervalMin" min="30" max="10080" />
+            </div>
+            <div>
+              <label class="form-label">定时测速流量档位</label>
+              <select class="input" id="cfgSchedSpeedPreset">
+                <option value="light">省流档 (~8 MB / 次，推荐)</option>
+                <option value="standard">标准档 (~25 MB / 次)</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <hr class="divider" />
+
+        <div class="form-section" id="apiKeysSection">
+          <div class="subhead" style="margin-bottom: 6px;">四大权威 IP 风控库 API Key 配置</div>
+          <p class="field-hint" style="margin-bottom: 12px;">全部提供免费个人额度，密钥仅保存在本机 SQLite 数据库中。</p>
+
+          <div class="key-group">
+            <div class="label-row">
+              <label class="form-label">1. Scamalytics（免 Key 可直查；API 免费 5,000 次/月）</label>
+              <a class="ext-link" href="https://scamalytics.com/ip/api/pricing" target="_blank" rel="noopener">免费申请 ↗</a>
+            </div>
+            <div class="form-row-2">
+              <input type="text" class="input mono" id="cfgScamUser" placeholder="Username (可选)" autocomplete="off" />
+              <div class="key-input-row">
+                <input type="password" class="input mono" id="cfgScamKey" placeholder="API Key (留空用公开直查)" autocomplete="off" />
+                <button class="btn btn-xs btn-ghost key-clear-btn hidden" id="btnClearScam" type="button">清除</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="key-group">
+            <div class="label-row">
+              <label class="form-label">2. AbuseIPDB API Key（免费 1,000 次/天）</label>
+              <a class="ext-link" href="https://www.abuseipdb.com/account/api" target="_blank" rel="noopener">免费申请 ↗</a>
+            </div>
+            <div class="key-input-row">
+              <input type="password" class="input mono" id="cfgAbuseKey" placeholder="留空表示不启用或保持原值" autocomplete="off" />
+              <button class="btn btn-xs btn-ghost key-clear-btn hidden" id="btnClearAbuse" type="button">清除</button>
+            </div>
+          </div>
+
+          <div class="key-group">
+            <div class="label-row">
+              <label class="form-label">3. IPQualityScore (IPQS) API Key（免费 5,000 次/月）</label>
+              <a class="ext-link" href="https://www.ipqualityscore.com/create-account" target="_blank" rel="noopener">免费申请 ↗</a>
+            </div>
+            <div class="key-input-row">
+              <input type="password" class="input mono" id="cfgIpqsKey" placeholder="留空表示不启用或保持原值" autocomplete="off" />
+              <button class="btn btn-xs btn-ghost key-clear-btn hidden" id="btnClearIpqs" type="button">清除</button>
+            </div>
+          </div>
+
+          <div class="key-group">
+            <div class="label-row">
+              <label class="form-label">4. IPinfo Token（免费 50,000 次/月，解除 429 限流）</label>
+              <a class="ext-link" href="https://ipinfo.io/signup" target="_blank" rel="noopener">免费申请 ↗</a>
+            </div>
+            <div class="key-input-row">
+              <input type="password" class="input mono" id="cfgIpinfoToken" placeholder="留空表示使用公开免费接口" autocomplete="off" />
+              <button class="btn btn-xs btn-ghost key-clear-btn hidden" id="btnClearIpinfo" type="button">清除</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button class="btn btn-ghost" id="btnCancelSettings">取消</button>
+        <button class="btn btn-primary" id="btnSaveSettings">保存并生效</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/static/app.js"></script>
+  <script src="/static/i18n.js"></script>
+</body>
+</html>
